@@ -49,12 +49,12 @@ namespace tezcat.Framework.Core
         #region ID Manager
         public void loadConfigFile(string configFilePath)
         {
-            TezItemID.loadConfigFile(configFilePath);
+            TezItemID.Registry.loadConfigFile(configFilePath);
         }
 
         public int getTypeID(string name)
         {
-            return TezItemID.getTypeID(name);
+            return TezItemID.Registry.getTypeID(name);
         }
         #endregion
 
@@ -112,8 +112,9 @@ namespace tezcat.Framework.Core
                 {
                     if(reader.isObject)
                     {
-                        var item = TezcatFramework.classFactory.create<ITezProtoLoader>(reader.readString(TezBuildInName.CID));
-                        item.loadProtoData(reader);
+                        var cid = reader.readString(TezBuildInName.CID);
+                        var item = TezcatFramework.classFactory.create<ITezLoader>(cid);
+                        item.deserialize(reader);
                         this.register((TezProtoObjectData)item);
                     }
                     
@@ -122,8 +123,9 @@ namespace tezcat.Framework.Core
                         for (int i = 0; i < reader.count; i++)
                         {
                             reader.enterObject(i);
-                            var item = TezcatFramework.classFactory.create<ITezProtoLoader>(reader.readString(TezBuildInName.CID));
-                            item.loadProtoData(reader);
+                            var cid = reader.readString(TezBuildInName.CID);
+                            var item = TezcatFramework.classFactory.create<ITezLoader>(cid);
+                            item.deserialize(reader);
                             this.register((TezProtoObjectData)item);
                             reader.exitObject(i);
                         }
@@ -165,6 +167,7 @@ namespace tezcat.Framework.Core
                 throw new Exception($"This item slot[{cell.list[indexID].protoInfo.NID}:{cell.list[indexID].protoInfo.itemID.TID}|{cell.list[indexID].protoInfo.itemID.IID}] has registered! You want[{protoData.protoInfo.NID}:{typeID}|{indexID}]");
             }
 
+            protoData.retain();
             cell.list[indexID] = protoData;
             cell.dict.Add(protoData.protoInfo.NID, protoData);
             mFixedDict.Add(protoData.protoInfo.NID, protoData);

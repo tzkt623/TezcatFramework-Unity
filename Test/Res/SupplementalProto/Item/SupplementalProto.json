@@ -1,0 +1,41 @@
+[
+    {
+        "CID": "SupplementalTestProtoData",
+        "ProtoInfo": {
+            "TID": "SupplementalTestProtoData",
+            "IID": 0,
+            "Name": "SupplementalImmutable",
+            "StackCount": 1,
+            "SharedType": "SharedImmutable"
+        },
+        "ObjectData": {
+            "BaseValue": 10
+        }
+    },
+    {
+        "CID": "SupplementalTestProtoData",
+        "ProtoInfo": {
+            "TID": "SupplementalTestProtoData",
+            "IID": 1,
+            "Name": "SupplementalSharedMutable",
+            "StackCount": 1,
+            "SharedType": "SharedMutable"
+        },
+        "ObjectData": {
+            "BaseValue": 20
+        }
+    },
+    {
+        "CID": "SupplementalTestProtoData",
+        "ProtoInfo": {
+            "TID": "SupplementalTestProtoData",
+            "IID": 2,
+            "Name": "SupplementalUniqueMutable",
+            "StackCount": 1,
+            "SharedType": "UniqueMutable"
+        },
+        "ObjectData": {
+            "BaseValue": 30
+        }
+    }
+]

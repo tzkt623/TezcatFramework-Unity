@@ -5,7 +5,7 @@
         "IID": 0,
         "Name": "SmallMagicPotion",
         "StackCount": 10,
-        "SharedType": false
+        "SharedType": "SharedMutable"
     },
     "ObjectData": {
         "MagicAdd": 5

@@ -53,7 +53,9 @@ namespace tezcat.Framework.Game
     /// <summary>
     /// 步骤组
     /// 可顺序执行多个步骤
-    /// 并且可以嵌套执行子步骤组
+    /// 并且可以通过wait方法嵌套执行子步骤组
+    /// 步骤组无法单独运行
+    /// 就算只执行一个步骤,也需要一个执行器来运行
     /// </summary>
     public class TezStepGroup : ITezBaseStep
     {
@@ -225,7 +227,11 @@ namespace tezcat.Framework.Game
     }
 
     /// <summary>
-    /// 堆栈式执行器
+    /// 堆栈式执行器    
+    /// 用于按照先进后出的顺序执行步骤组
+    /// 
+    /// 就算只有一个StepGroup
+    /// 也需要一个执行器来执行
     /// </summary>
     public class TezStepStackExecutor : ITezStepExecutor
     {
@@ -347,7 +353,13 @@ namespace tezcat.Framework.Game
     }
 
 
-
+    /// <summary>
+    /// 顺序执行器
+    /// 用于按照先进先出的顺序执行步骤组
+    /// 
+    /// 就算只有一个StepGroup
+    /// 也需要一个执行器来执行
+    /// </summary>
     public class TezStepSequenceExecutor : ITezStepExecutor
     {
         public TezStepGroup parentStep { get; set; }

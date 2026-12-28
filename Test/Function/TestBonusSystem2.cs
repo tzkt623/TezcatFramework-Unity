@@ -27,7 +27,8 @@ namespace tezcat.Framework.Test
 
         private void showData()
         {
-            var data = TezWorld.instance.getComponent<ComUnitData, ShipData>(mShip);
+            var ship = TezWorld.instance.getComponent<ComUnit, Ship>(mShip);
+            var data = ship.shipData;
             Console.WriteLine($"Hull: {data.hull.value}/{data.hullCapacity.value}");
             Console.WriteLine($"Armor: {data.armor.value} /{data.armorCapacity.value}");
             Console.WriteLine($"Shield: {data.shield.value} /{data.shieldCapacity.value}");

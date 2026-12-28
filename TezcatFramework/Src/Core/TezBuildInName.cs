@@ -55,7 +55,7 @@
             public const string DBID = "DBID";
 
             public const string SharedType = "SharedType";
-            public const string StackCount = "StackCount";
+            public const string MaxStackCount = "StackCount";
         }
     }
 }

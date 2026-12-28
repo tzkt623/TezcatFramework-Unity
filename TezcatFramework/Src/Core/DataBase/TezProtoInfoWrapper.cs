@@ -3,6 +3,56 @@ using tezcat.Framework.Utility;
 
 namespace tezcat.Framework.Core
 {
+    public enum TezProtoDataSharedType
+    {
+        /// <summary>
+        /// 共享可变
+        /// </summary>
+        SharedMutable = 0,
+        /// <summary>
+        /// 共享不可变
+        /// </summary>
+        SharedImmutable,
+        /// <summary>
+        /// 独占可变
+        /// </summary>
+        UniqueMutable
+    }
+
+    public static class TezProtoDataHelper
+    {
+        public static string getSharedTypeString(TezProtoDataSharedType sharedType)
+        {
+            switch (sharedType)
+            {
+                case TezProtoDataSharedType.SharedImmutable:
+                    return "SharedImmutable";
+                case TezProtoDataSharedType.SharedMutable:
+                    return "SharedMutable";
+                case TezProtoDataSharedType.UniqueMutable:
+                    return "UniqueMutable";
+            }
+
+            throw new Exception();
+        }
+
+        public static TezProtoDataSharedType getSharedType(string sharedTypeString)
+        {
+            switch (sharedTypeString)
+            {
+                case "SharedImmutable":
+                    return TezProtoDataSharedType.SharedImmutable;
+                case "SharedMutable":
+                    return TezProtoDataSharedType.SharedMutable;
+                case "UniqueMutable":
+                    return TezProtoDataSharedType.UniqueMutable;
+            }
+
+            throw new Exception();
+        }
+    }
+
+
     /// <summary>
     /// 
     /// 原型对象信息包装器
@@ -14,7 +64,7 @@ namespace tezcat.Framework.Core
     /// </summary>
     public class TezProtoInfoWrapper
         : ITezObjectPoolItem
-        , ITezProtoLoader
+        , ITezSerializable
         , IEquatable<TezProtoInfoWrapper>
     {
         /// <summary>
@@ -35,6 +85,9 @@ namespace tezcat.Framework.Core
         /// </summary>
         class ProtoInfo
         {
+            const int UNSTACKABLE = 1;
+            const int STACK_COUNT_INIT = -1;
+
             public Action onClear = null;
 
             /// <summary>
@@ -59,29 +112,22 @@ namespace tezcat.Framework.Core
             /// =1 : 不可堆叠物品
             /// -1 : 初始化
             /// </summary>
-            public int stackCount = -1;
+            public int maxStackCount = STACK_COUNT_INIT;
             /// <summary>
-            /// 是否可自定化对象
-            /// 可自定义的对象在保存时需要保存完整数据
-            /// 不可自定义对象在保存时只需要保存数据库ID
+            /// 共享类型
             /// </summary>
-            public bool sharedType = false;
-            /// <summary>
-            /// 原型对象
-            /// </summary>
-            //public TezProtoObject proto = null;
+            public TezProtoDataSharedType sharedType = TezProtoDataSharedType.SharedMutable;
 
             /// <summary>
             /// 从另一个元数据中复制数据
-            /// 并且设置引用计数为1
             /// </summary>
             public void redefineInfo(ProtoInfo other)
             {
                 this.NID = other.NID;
-                this.stackCount = other.stackCount;
+                this.maxStackCount = other.maxStackCount;
                 this.sharedType = other.sharedType;
                 this.itemID = other.itemID;
-                this.refCount = 1; // 复制时引用计数重置为1
+                this.refCount = 0; //重定义时引用计数定位0,必须要加入具体对象后,才会增长
                 itemID.generateID();
             }
 
@@ -90,7 +136,7 @@ namespace tezcat.Framework.Core
                 this.itemID.close();
                 this.onClear?.Invoke();
                 this.refCount = -1;
-                this.stackCount = -1;
+                this.maxStackCount = STACK_COUNT_INIT;
                 this.NID = null;
             }
 
@@ -107,21 +153,16 @@ namespace tezcat.Framework.Core
             }
         }
 
-        private ProtoInfo mMetaData = null;
+        private ProtoInfo mMetaProtoInfo = null;
 
         /// <summary>
         /// 物品ID
         /// </summary>
-        public TezItemID itemID => mMetaData.itemID;
-
-//         internal void setRTID(int id)
-//         {
-//             mMetaData.itemID.setRedefineID(id);
-//         }
+        public TezReadOnlyItemID itemID => new TezReadOnlyItemID(mMetaProtoInfo.itemID);
 
         internal void setDBID(ushort type, ushort index)
         {
-            mMetaData.itemID.setDBID(type, index);
+            mMetaProtoInfo.itemID.setDBID(type, index);
         }
 
         /// <summary>
@@ -130,8 +171,8 @@ namespace tezcat.Framework.Core
         /// </summary>
         public string NID
         {
-            get { return mMetaData.NID; }
-            set { mMetaData.NID = value; }
+            get { return mMetaProtoInfo.NID; }
+            set { mMetaProtoInfo.NID = value; }
         }
 
         /// <summary>
@@ -145,66 +186,56 @@ namespace tezcat.Framework.Core
         /// =1 : 不可堆叠物品
         /// -1 : 初始化
         /// </summary>
-        public int stackCount => mMetaData.stackCount;
+        public int maxStackCount => mMetaProtoInfo.maxStackCount;
 
         /// <summary>
         /// 是否是可自定义对象
         /// 可自定义对象保存时必须保存全部数据
         /// 不可自定义对象保存时只需要保存ItemID和数量
         /// </summary>
-        public bool isSharedType => mMetaData.sharedType;
+        public TezProtoDataSharedType sharedType => mMetaProtoInfo.sharedType;
 
         /// <summary>
         /// 此对象是否有效
         /// 无效对象会被对象池回收
         /// </summary>
-        public bool invalid => mMetaData == null;
+        public bool invalid => mMetaProtoInfo == null;
 
         /// <summary>
         /// 引用计数
         /// </summary>
-        public int refCount => mMetaData.refCount;
+        public int refCount => mMetaProtoInfo.refCount;
 
         ITezObjectPool ITezObjectPoolItem.objectPool { get; set; }
 
         /// <summary>
         /// 从数据库中加载物品元信息
         /// </summary>
-        public void init(string NID, int stackCount, bool customizable, ushort TID, ushort UID, bool generateRuntimeID = false)
+        public void init(string NID, int maxStackCount, TezProtoDataSharedType sharedType, ushort TID, ushort UID, bool generateRuntimeID = false)
         {
-            mMetaData = new ProtoInfo()
+            mMetaProtoInfo = new ProtoInfo()
             {
-                refCount = 1,
+                refCount = 0,
                 NID = NID,
-                stackCount = stackCount,
-                sharedType = customizable
+                maxStackCount = maxStackCount,
+                sharedType = sharedType
             };
 
-            mMetaData.itemID.setDBID(TID, UID);
+            mMetaProtoInfo.itemID.setDBID(TID, UID);
             if (generateRuntimeID)
             {
-                mMetaData.itemID.generateID();
+                mMetaProtoInfo.itemID.generateID();
             }
         }
 
         /// <summary>
         /// 从另一个元数据中共享数据
         /// </summary>
-        internal void sharedFrom(TezProtoInfoWrapper itemInfo)
+        internal void sharedProtoInfoFrom(TezProtoInfoWrapper itemInfo)
         {
-            mMetaData?.release();
-            mMetaData = itemInfo.mMetaData;
-            mMetaData.refCount++;
-        }
-
-        /// <summary>
-        /// 复制元数据
-        /// </summary>
-        internal void copyFrom(TezProtoInfoWrapper itemInfo)
-        {
-            mMetaData?.release();
-            mMetaData = itemInfo.mMetaData;
-            mMetaData.refCount++;
+            mMetaProtoInfo?.release();
+            mMetaProtoInfo = itemInfo.mMetaProtoInfo;
+            mMetaProtoInfo.refCount++;
         }
 
         /// <summary>
@@ -212,28 +243,27 @@ namespace tezcat.Framework.Core
         /// </summary>
         public void redefineProtoInfo()
         {
-            var old_info = mMetaData;
-            mMetaData = new ProtoInfo();
+            var old_info = mMetaProtoInfo;
+            mMetaProtoInfo = new ProtoInfo();
             //复制旧的元数据
-            mMetaData.redefineInfo(old_info);
+            mMetaProtoInfo.redefineInfo(old_info);
             //清除旧的元数据
             old_info.release();
         }
 
-
         public void setOnClear(Action action)
         {
-            mMetaData.onClear = action;
+            mMetaProtoInfo.onClear = action;
         }
 
         internal void retain()
         {
-            mMetaData.refCount++;
+            mMetaProtoInfo.refCount++;
         }
 
         public TezProtoInfoWrapper share()
         {
-            mMetaData.refCount++;
+            mMetaProtoInfo.refCount++;
             return this;
         }
 
@@ -253,62 +283,57 @@ namespace tezcat.Framework.Core
         {
             writer.enterObject(TezBuildInName.SaveChunkName.ProtoInfo);
 
-            //writer.write(TezBuildInName.Type, TezItemID.getTypeName(this.itemID.TID));
-
-            //必须保存物品IID
-            //物品的TypeID跟ClassID绑定
-            writer.write(TezBuildInName.ProtoInfo.IID, this.itemID.IID);
+            writer.write(TezBuildInName.ProtoInfo.TID, TezItemID.Registry.getTypeName(this.itemID.TID));
+            writer.write(TezBuildInName.ProtoInfo.IID, mMetaProtoInfo.itemID.IID);
 
             //如果是实时生成的新物品
             //需要保存所有数据
-            if (this.itemID.RedefineID > 0)
+            if (mMetaProtoInfo.itemID.RedefineID > 0)
             {
-                writer.write(TezBuildInName.ProtoInfo.RDID, this.itemID.RedefineID);
-                writer.write(TezBuildInName.ProtoInfo.SharedType, this.isSharedType);
                 writer.write(TezBuildInName.ProtoInfo.Name, this.NID);
-                writer.write(TezBuildInName.ProtoInfo.StackCount, this.stackCount);
+                writer.write(TezBuildInName.ProtoInfo.RDID, mMetaProtoInfo.itemID.RedefineID);
+                writer.write(TezBuildInName.ProtoInfo.SharedType, TezProtoDataHelper.getSharedTypeString(this.sharedType));
+                writer.write(TezBuildInName.ProtoInfo.MaxStackCount, this.maxStackCount);
             }
 
             writer.exitObject(TezBuildInName.SaveChunkName.ProtoInfo);
         }
 
-        public void loadProtoData(TezSaveController.Reader reader)
+        public void deserialize(TezSaveController.Reader reader)
         {
             //var CID = reader.readString(TezBuildInName.CID);
 
             reader.enterObject(TezBuildInName.SaveChunkName.ProtoInfo);
 
-            bool isRealTimeGenerate = false;
-            if (!reader.tryRead(TezBuildInName.ProtoInfo.RTID, out int runtime_id) && runtime_id > 0)
+            //如果有值,说明是实时生成的物品
+            bool is_run_time_generate = reader.tryRead(TezBuildInName.ProtoInfo.RDID, out int runtime_id);
+
+            if (!reader.tryRead(TezBuildInName.ProtoInfo.MaxStackCount, out int max_stack_count))
             {
-                isRealTimeGenerate = true;
+                max_stack_count = 1;
             }
 
-            if (!reader.tryRead(TezBuildInName.ProtoInfo.StackCount, out int stack_count))
+            TezProtoDataSharedType shared_type = TezProtoDataSharedType.SharedMutable;
+            if (reader.tryRead(TezBuildInName.ProtoInfo.SharedType, out string shared_type_string))
             {
-                stack_count = 1;
-            }
-
-            if (!reader.tryRead(TezBuildInName.ProtoInfo.SharedType, out bool shared_type))
-            {
-                shared_type = false;
+                shared_type = TezProtoDataHelper.getSharedType(shared_type_string);
             }
 
             this.init(reader.readString(TezBuildInName.ProtoInfo.Name)
-                , stack_count
+                , max_stack_count
                 , shared_type
                 , (ushort)TezcatFramework.protoDB.getTypeID(reader.readString(TezBuildInName.ProtoInfo.TID))
                 , (ushort)reader.readInt(TezBuildInName.ProtoInfo.IID)
-                , isRealTimeGenerate);
+                , is_run_time_generate);
 
             reader.exitObject(TezBuildInName.SaveChunkName.ProtoInfo);
         }
 
         bool ITezObjectPoolItem.tryRecycleThis()
         {
-            if (mMetaData.release())
+            if (mMetaProtoInfo.release())
             {
-                mMetaData = null;
+                mMetaProtoInfo = null;
                 return true;
             }
 
@@ -332,7 +357,7 @@ namespace tezcat.Framework.Core
 
         public override int GetHashCode()
         {
-            return mMetaData.itemID.GetHashCode();
+            return mMetaProtoInfo.itemID.GetHashCode();
         }
 
         /// <summary>
@@ -340,7 +365,7 @@ namespace tezcat.Framework.Core
         /// </summary>
         public static bool operator ==(TezProtoInfoWrapper a, TezProtoInfoWrapper b)
         {
-            return a.itemID == b.itemID;
+            return a.mMetaProtoInfo.itemID == b.mMetaProtoInfo.itemID;
         }
 
         /// <summary>
@@ -348,7 +373,7 @@ namespace tezcat.Framework.Core
         /// </summary>
         public static bool operator !=(TezProtoInfoWrapper a, TezProtoInfoWrapper b)
         {
-            return a.itemID != b.itemID;
+            return a.mMetaProtoInfo.itemID != b.mMetaProtoInfo.itemID;
         }
     }
 }

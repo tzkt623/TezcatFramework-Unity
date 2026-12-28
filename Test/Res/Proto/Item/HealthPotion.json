@@ -6,7 +6,7 @@
             "IID": 0,
             "Name": "SmallHealthPotion",
             "StackCount": 10,
-            "SharedType": false
+            "SharedType": "SharedMutable"
         },
         "ObjectData": {
             "HealthAdd": 5
@@ -19,7 +19,7 @@
             "IID": 1,
             "Name": "MiddleHealthPotion",
             "StackCount": 10,
-            "SharedType": false
+            "SharedType": "SharedMutable"
         },
         "ObjectData": {
             "HealthAdd": 10
@@ -32,7 +32,7 @@
             "IID": 2,
             "Name": "LargeHealthPotion",
             "StackCount": 10,
-            "SharedType": false
+            "SharedType": "SharedMutable"
         },
         "ObjectData": {
             "HealthAdd": 20

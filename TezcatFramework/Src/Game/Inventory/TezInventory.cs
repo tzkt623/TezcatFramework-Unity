@@ -146,7 +146,7 @@ namespace tezcat.Framework.Game
         public void store(TezProtoObject item, int count = 1)
         {
             TezProtoInfoWrapper item_info = item.protoInfo;
-            var stack_count = item_info.stackCount;
+            var stack_count = item_info.maxStackCount;
 
             //可堆叠物品
             if (stack_count > 1)
@@ -237,7 +237,7 @@ namespace tezcat.Framework.Game
 
         public void take(TezProtoObject item, int count = -1)
         {
-            if (item.protoInfo.stackCount > 1)
+            if (item.protoInfo.maxStackCount > 1)
             {
                 if (mStackedItemDict.TryGetValue(item.protoInfo.itemID.ID, out var stack_info) && stack_info.item == item)
                 {
@@ -297,7 +297,7 @@ namespace tezcat.Framework.Game
         /// </summary>
         public TezInventoryBaseItemInfo find(TezProtoObject item)
         {
-            if (item.protoInfo.stackCount > 1)
+            if (item.protoInfo.maxStackCount > 1)
             {
                 if (mStackedItemDict.TryGetValue(item.protoInfo.itemID.ID, out var result))
                 {

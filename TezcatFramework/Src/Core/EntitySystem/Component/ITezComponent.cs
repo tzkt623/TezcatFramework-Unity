@@ -1,6 +1,5 @@
 ﻿using System.Collections.Generic;
 using tezcat.Framework.Core;
-using tezcat.Framework.Core;
 
 namespace tezcat.Framework.ECS
 {
@@ -24,10 +23,5 @@ namespace tezcat.Framework.ECS
         void onRemove(TezEntity entity);
         void onOtherComponentAdded(ITezComponent component, int comID);
         void onOtherComponentRemoved(ITezComponent component, int comID);
-    }
-
-    public interface ITezObjectWithItem
-    {
-        void initWithData(ITezProtoLoader item);
     }
 }

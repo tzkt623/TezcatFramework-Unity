@@ -2,6 +2,7 @@ using tezcat.Framework.ArchetypeECS;
 using tezcat.Framework.Core;
 using tezcat.Framework.Game;
 using tezcat.Framework.Utility;
+using static tezcat.Framework.Test.MyCategory;
 
 namespace tezcat.Framework.Test
 {
@@ -17,20 +18,19 @@ namespace tezcat.Framework.Test
     #region Register
 
 
-    abstract class ComOrgData : TezEntityProtoObjectData, TezWorld.IComponent
+    abstract class ComOrgData : TezProtoObject, TezWorld.IComponent
     {
         public int componentID => TezWorld.ComponentID<ComOrgData>.ID;
-        public int entityID { get => mEntity.ID; set { } }
+        public int entityID { get; set; }
     }
 
-    abstract class ComPotionData : TezEntityProtoObjectData, TezWorld.IComponent
+    abstract class ComPotionData : TezProtoObject, TezWorld.IComponent
     {
         public int componentID => TezWorld.ComponentID<ComPotionData>.ID;
-        public int entityID { get => mEntity.ID; set { } }
+        public int entityID { get; set; }
     }
 
-
-    abstract class ComPotion : TezWorld.IComponent
+    abstract class ComPotion : TezProtoObject, TezWorld.IComponent
     {
         public enum PotionType
         {
@@ -44,17 +44,18 @@ namespace tezcat.Framework.Test
 
         public PotionType potionType;
         public int value;
-
-        public abstract void close();
     }
 
     #endregion
 
     #region ArchetypeMask
-    class EntityMaskID_Potion : TezWorld.ArchetypeMaskID<ComPotionData, ComPotion> { }
-    class EntityMaskID_Weapon : TezWorld.ArchetypeMaskID<ComWeaponData, ComWeapon> { }
-    class EntityMaskID_Armor : TezWorld.ArchetypeMaskID<ComArmorData, ComArmor> { }
-    class EntityMaskID_Unit : TezWorld.ArchetypeMaskID<ComUnitData, ComUnit> { }
+    /*
+     * TezWorld.ArchetypeMaskID<ProtoObject,com1,com2,com3>
+     */
+    class EntityMaskID_Potion : TezWorld.ArchetypeMaskID<ComPotion> { }
+    class EntityMaskID_Weapon : TezWorld.ArchetypeMaskID<ComWeapon> { }
+    class EntityMaskID_Armor : TezWorld.ArchetypeMaskID<ComArmor> { }
+    class EntityMaskID_Unit : TezWorld.ArchetypeMaskID<ComUnit> { }
 
     class EntityRegistry
     {
@@ -65,7 +66,7 @@ namespace tezcat.Framework.Test
             TezWorld.instance.registerArchetype<EntityMaskID_Armor>();
             TezWorld.instance.registerArchetype<EntityMaskID_Unit>();
 
-            TezWorld.instance.buildingWorld();
+            TezWorld.instance.buildingArchetypes();
         }
     }
 
@@ -73,7 +74,7 @@ namespace tezcat.Framework.Test
 
 
     #region Useable
-    class MagicPotionData : ComPotionData
+    class MagicPotionData : TezEntityProtoObjectData
     {
         public int magicAdd;
 
@@ -93,7 +94,7 @@ namespace tezcat.Framework.Test
             this.magicAdd = data.magicAdd;
         }
 
-        protected override void onLoadProtoData(TezSaveController.Reader reader)
+        protected override void onDeserialize(TezSaveController.Reader reader)
         {
             this.magicAdd = reader.readInt("MagicAdd");
         }
@@ -101,12 +102,13 @@ namespace tezcat.Framework.Test
         protected override void onCreateEntity(ref TezWorld.Entity entity)
         {
             TezWorld.instance.setEntityType<EntityMaskID_Potion>(entity);
-            TezWorld.instance.initComponent<ComPotionData, MagicPotionData>(entity, this);
-            TezWorld.instance.initComponent<ComPotion, MagicPotion>(entity);
+            //TezWorld.instance.initComponent<ComPotionData, MagicPotionData>(entity, this);
+            var potion = TezWorld.instance.initComponent<ComPotion, MagicPotion>(entity);
+            potion.initProtoData(this);
         }
     }
 
-    class HealthPotionData : ComPotionData
+    class HealthPotionData : TezEntityProtoObjectData
     {
         public TezBonusModifier healthAdd { get; private set; } = new TezBonusModifier(MyDescriptorConfig.HumanProperty.HealthCapacity);
 
@@ -120,7 +122,7 @@ namespace tezcat.Framework.Test
             return new HealthPotionData();
         }
 
-        protected override void onLoadProtoData(TezSaveController.Reader reader)
+        protected override void onDeserialize(TezSaveController.Reader reader)
         {
             this.healthAdd.setValue(reader.readInt("HealthAdd"));
         }
@@ -134,8 +136,10 @@ namespace tezcat.Framework.Test
         protected override void onCreateEntity(ref TezWorld.Entity entity)
         {
             TezWorld.instance.setEntityType<EntityMaskID_Potion>(entity);
-            TezWorld.instance.initComponent<ComPotionData, HealthPotionData>(entity, this);
-            TezWorld.instance.initComponent<ComPotion, HealthPotion>(entity);
+
+            //TezWorld.instance.initComponent<ComPotionData, HealthPotionData>(entity, this);
+            var obj = TezWorld.instance.initComponent<ComPotion, HealthPotion>(entity);
+            obj.initProtoData(this);
         }
     }
 
@@ -151,18 +155,12 @@ namespace tezcat.Framework.Test
 
     class MagicPotion : ComPotion
     {
-        public override void close()
-        {
-            throw new NotImplementedException();
-        }
+
     }
 
     class HealthPotion : ComPotion
     {
-        public override void close()
-        {
 
-        }
     }
     #endregion
 
@@ -170,7 +168,7 @@ namespace tezcat.Framework.Test
     abstract class ComWeaponData : TezEntityProtoObjectData, TezWorld.IComponent
     {
         public int componentID => TezWorld.ComponentID<ComWeaponData>.ID;
-        public int entityID { get => mEntity.ID; set { } }
+        public int entityID { get; set; }
 
         public int attack;
 
@@ -179,7 +177,7 @@ namespace tezcat.Framework.Test
 
         }
 
-        protected override void onLoadProtoData(TezSaveController.Reader reader)
+        protected override void onDeserialize(TezSaveController.Reader reader)
         {
             this.attack = reader.readInt("Attack");
         }
@@ -206,8 +204,8 @@ namespace tezcat.Framework.Test
         protected override void onCreateEntity(ref TezWorld.Entity entity)
         {
             TezWorld.instance.setEntityType<EntityMaskID_Weapon>(entity);
-            TezWorld.instance.initComponent<ComWeaponData, GunData>(entity, this);
-            TezWorld.instance.initComponent<ComWeapon, Gun>(entity);
+            var com = TezWorld.instance.initComponent<ComWeapon, Gun>(entity);
+            com.initProtoData(this);
         }
     }
 
@@ -227,8 +225,8 @@ namespace tezcat.Framework.Test
         protected override void onCreateEntity(ref TezWorld.Entity entity)
         {
             TezWorld.instance.setEntityType<EntityMaskID_Weapon>(entity);
-            TezWorld.instance.initComponent<ComWeaponData, AxeData>(entity, this);
-            TezWorld.instance.initComponent<ComWeapon, Axe>(entity);
+            //TezWorld.instance.initComponent<ComWeaponData, AxeData>(entity, this);
+            TezWorld.instance.initComponent<ComWeapon, Axe>(entity).initProtoData(this);
         }
     }
 
@@ -253,8 +251,9 @@ namespace tezcat.Framework.Test
         protected override void onCreateEntity(ref TezWorld.Entity entity)
         {
             TezWorld.instance.setEntityType<EntityMaskID_Weapon>(entity);
-            TezWorld.instance.initComponent<ComWeaponData, MissleData>(entity, this);
-            TezWorld.instance.initComponent<ComWeapon, Missle>(entity);
+            //TezWorld.instance.initComponent<ComWeaponData, MissleData>(entity, this);
+            var weapon = TezWorld.instance.initComponent<ComWeapon, Missle>(entity);
+            weapon.initProtoData(this);
         }
     }
 
@@ -263,13 +262,14 @@ namespace tezcat.Framework.Test
 
     }
 
-    abstract class ComWeapon : TezWorld.IComponent
+    abstract class ComWeapon : TezProtoObject, TezWorld.IComponent
     {
         public int componentID => TezWorld.ComponentID<ComWeapon>.ID;
         public int entityID { get; set; }
 
-        public virtual void close()
+        protected override void onClose()
         {
+            base.onClose();
         }
 
         public virtual void update()
@@ -347,7 +347,7 @@ namespace tezcat.Framework.Test
             Console.WriteLine($"{name}: Find Other Target......");
         }
 
-        public override void close()
+        protected override void onClose()
         {
             this.target?.close();
         }
@@ -366,18 +366,16 @@ namespace tezcat.Framework.Test
 
         }
 
-        protected override void onLoadProtoData(TezSaveController.Reader reader)
+        protected override void onDeserialize(TezSaveController.Reader reader)
         {
             this.armorAdd.value = reader.readInt("ArmorAdd");
         }
     }
 
-    abstract class ComArmor : TezWorld.IComponent
+    abstract class ComArmor : TezProtoObject, TezWorld.IComponent
     {
         public int componentID => TezWorld.ComponentID<ComArmor>.ID;
         public int entityID { get; set; }
-
-        public virtual void close() { }
     }
 
     class ArmorPlateData : ComArmorData
@@ -393,12 +391,12 @@ namespace tezcat.Framework.Test
             this.armorAdd.value = data.armorAdd.value;
         }
 
-        
+
         protected override void onCreateEntity(ref TezWorld.Entity entity)
         {
             TezWorld.instance.setEntityType<EntityMaskID_Armor>(entity);
-            TezWorld.instance.initComponent<ComArmorData, ArmorPlateData>(entity, this);
-            TezWorld.instance.initComponent<ComArmor, ArmorPlate>(entity);
+            //TezWorld.instance.initComponent<ComArmorData, ArmorPlateData>(entity, this);
+            TezWorld.instance.initComponent<ComArmor, ArmorPlate>(entity).initProtoData(this);
         }
     }
 
@@ -412,8 +410,8 @@ namespace tezcat.Framework.Test
         protected override void onCreateEntity(ref TezWorld.Entity entity)
         {
             TezWorld.instance.setEntityType<EntityMaskID_Armor>(entity);
-            TezWorld.instance.initComponent<ComArmorData, HelmetData>(entity, this);
-            TezWorld.instance.initComponent<ComArmor, Helmet>(entity);
+            //TezWorld.instance.initComponent<ComArmorData, HelmetData>(entity, this);
+            TezWorld.instance.initComponent<ComArmor, Helmet>(entity).initProtoData(this);
         }
 
         protected override TezProtoObjectData beginNewObject_JustNewProtoData()
@@ -433,8 +431,8 @@ namespace tezcat.Framework.Test
         protected override void onCreateEntity(ref TezWorld.Entity entity)
         {
             TezWorld.instance.setEntityType<EntityMaskID_Armor>(entity);
-            TezWorld.instance.initComponent<ComArmorData, BreastplateData>(entity, this);
-            TezWorld.instance.initComponent<ComArmor, Breastplate>(entity);
+            //TezWorld.instance.initComponent<ComArmorData, BreastplateData>(entity, this);
+            TezWorld.instance.initComponent<ComArmor, Breastplate>(entity).initProtoData(this);
         }
 
         protected override TezProtoObjectData beginNewObject_JustNewProtoData()
@@ -454,8 +452,8 @@ namespace tezcat.Framework.Test
         protected override void onCreateEntity(ref TezWorld.Entity entity)
         {
             TezWorld.instance.setEntityType<EntityMaskID_Armor>(entity);
-            TezWorld.instance.initComponent<ComArmorData, LegData>(entity, this);
-            TezWorld.instance.initComponent<ComArmor, Leg>(entity);
+            //TezWorld.instance.initComponent<ComArmorData, LegData>(entity, this);
+            TezWorld.instance.initComponent<ComArmor, Leg>(entity).initProtoData(this);
         }
 
         protected override TezProtoObjectData beginNewObject_JustNewProtoData()
@@ -493,8 +491,8 @@ namespace tezcat.Framework.Test
     abstract class ComUnitData : TezEntityProtoObjectData, TezWorld.IComponent
     {
         public int componentID => TezWorld.ComponentID<ComUnitData>.ID;
-        public int entityID { get => mEntity.ID; set { } }
-   
+        public int entityID { get; set; }
+
         protected override void onInit()
         {
 
@@ -513,7 +511,7 @@ namespace tezcat.Framework.Test
 
         }
 
-        protected override void onLoadProtoData(TezSaveController.Reader reader)
+        protected override void onDeserialize(TezSaveController.Reader reader)
         {
 
         }
@@ -521,8 +519,8 @@ namespace tezcat.Framework.Test
         protected override void onCreateEntity(ref TezWorld.Entity entity)
         {
             TezWorld.instance.setEntityType<EntityMaskID_Unit>(entity);
-            TezWorld.instance.initComponent<ComUnitData, CharacterData>(entity, this);
-            TezWorld.instance.initComponent<ComUnit, Character>(entity);
+            //TezWorld.instance.initComponent<ComUnitData, CharacterData>(entity, this);
+            TezWorld.instance.initComponent<ComUnit, Character>(entity).initProtoData(this);
         }
     }
 
@@ -581,7 +579,7 @@ namespace tezcat.Framework.Test
             this.powerCapacity.baseValue = data.powerCapacity.baseValue;
         }
 
-        protected override void onLoadProtoData(TezSaveController.Reader reader)
+        protected override void onDeserialize(TezSaveController.Reader reader)
         {
             this.hullCapacity.baseValue = reader.readInt(MyDescriptorConfig.ShipPorperty.HullCapacity.name);
             this.armorCapacity.baseValue = reader.readInt(MyDescriptorConfig.ShipPorperty.ArmorCapacity.name);
@@ -592,18 +590,17 @@ namespace tezcat.Framework.Test
         protected override void onCreateEntity(ref TezWorld.Entity entity)
         {
             TezWorld.instance.setEntityType<EntityMaskID_Unit>(entity);
-            var data = TezWorld.instance.initComponent<ComUnitData, ShipData>(entity, this);
+            //var data = TezWorld.instance.initComponent<ComUnitData, ShipData>(entity, this);
             var ship = TezWorld.instance.initComponent<ComUnit, Ship>(entity);
-            ship.setShipData(data);
+            ship.initProtoData(this);
         }
 
     }
 
-    abstract class ComUnit : TezWorld.IComponent
+    abstract class ComUnit : TezProtoObject, TezWorld.IComponent
     {
         public int componentID => TezWorld.ComponentID<ComUnit>.ID;
         public int entityID { get; set; }
-        public virtual void close() { }
 
         public virtual void update() { }
     }
@@ -629,21 +626,21 @@ namespace tezcat.Framework.Test
         TezBonusValueSystem mBonusSystem = new TezBonusValueSystem();
         public TezBonusValueSystem bonusSystem => mBonusSystem;
 
-        ShipData protoData = null;
+        public ShipData shipData => (ShipData)this.baseProtoData;
 
         public Ship()
         {
             this.lifeHolder.create(this);
             //default value
-//             this.protoData.hullCapacity.baseValue = 5;
-//             this.protoData.armorCapacity.baseValue = 34;
-//             this.protoData.shieldCapacity.baseValue = 8;
-//             this.protoData.powerCapacity.baseValue = 50;
+            //             this.shipData.hullCapacity.baseValue = 5;
+            //             this.shipData.armorCapacity.baseValue = 34;
+            //             this.shipData.shieldCapacity.baseValue = 8;
+            //             this.shipData.powerCapacity.baseValue = 50;
         }
 
-        public void setShipData(ShipData data)
+        protected override void onInit()
         {
-            protoData = data;
+            base.onInit();
             this.initBonusSystem();
             this.initValue();
             this.setValue();
@@ -652,34 +649,34 @@ namespace tezcat.Framework.Test
         private void initValue()
         {
             mValueArray.init(MyDescriptorConfig.TypeID.ShipValue);
-            mValueArray.set(this.protoData.hull);
-            mValueArray.set(this.protoData.armor);
-            mValueArray.set(this.protoData.shield);
-            mValueArray.set(this.protoData.power);
+            mValueArray.set(this.shipData.hull);
+            mValueArray.set(this.shipData.armor);
+            mValueArray.set(this.shipData.shield);
+            mValueArray.set(this.shipData.power);
         }
 
         public void initBonusSystem()
         {
             mBonusSystem.init();
-            mBonusSystem.register(this.protoData.hullCapacity);
-            mBonusSystem.register(this.protoData.armorCapacity);
-            mBonusSystem.register(this.protoData.shieldCapacity);
-            mBonusSystem.register(this.protoData.powerCapacity);
+            mBonusSystem.register(this.shipData.hullCapacity);
+            mBonusSystem.register(this.shipData.armorCapacity);
+            mBonusSystem.register(this.shipData.shieldCapacity);
+            mBonusSystem.register(this.shipData.powerCapacity);
         }
 
         private void setValue()
         {
-            this.protoData.hull.innerValue = this.protoData.hullCapacity.value;
-            this.protoData.armor.innerValue = this.protoData.armorCapacity.value;
-            this.protoData.shield.innerValue = this.protoData.shieldCapacity.value;
-            this.protoData.power.innerValue = this.protoData.powerCapacity.value;
+            this.shipData.hull.innerValue = this.shipData.hullCapacity.value;
+            this.shipData.armor.innerValue = this.shipData.armorCapacity.value;
+            this.shipData.shield.innerValue = this.shipData.shieldCapacity.value;
+            this.shipData.power.innerValue = this.shipData.powerCapacity.value;
         }
 
         public override void update()
         {
             if (this.lifeHolder.isValied)
             {
-                if (this.protoData.hull.value == 0)
+                if (this.shipData.hull.value == 0)
                 {
                     Console.WriteLine("Ship Dead");
                     this.lifeHolder.setInvalid();
@@ -687,8 +684,9 @@ namespace tezcat.Framework.Test
             }
         }
 
-        public override void close()
+        protected override void onClose()
         {
+            base.onClose();
             mBonusSystem.close();
             mValueArray.close();
             this.lifeHolder.close();
@@ -718,30 +716,92 @@ namespace tezcat.Framework.Test
 
         public override void run()
         {
+            List<string> checkstring = new List<string>();
             Console.WriteLine("Create HealthPotion Potion1 From ProtoDB");
+            //从数据库原型中生成一个运行时原型
             var d_potion1 = TezcatFramework.protoDB.createObjectData<HealthPotionData>(0, TezProtoObjectCreateMode.New);
+            check("ProtoDataRefCount: ", (list) =>
+            {
+                list.Add(d_potion1.protoInfo.refCount.ToString());
+            }, "0");
+            //用此原型建立一个entity
             var e_potion1 = d_potion1.instantiateEntity();
+            TezWorld.instance.getComponent<ComPotion, HealthPotion>(e_potion1).init();
+
+            check("ProtoDataRefCount: ", (list) =>
+            {
+                list.Add(d_potion1.protoInfo.refCount.ToString());
+            }, "1");
             Console.WriteLine($"Potion1: {d_potion1.protoInfo.NID}, HealthAdd: {d_potion1.healthAdd.value}");
             Console.WriteLine("CopyCreate HealthPotion Potion1_1 From Potion1");
-            var d_potion1_1 = d_potion1.createDataWhitMe<HealthPotionData>(TezProtoObjectCreateMode.Copy);
+            var d_potion1_1 = d_potion1.createDataWhitMe<HealthPotionData>(TezProtoObjectCreateMode.Share);
             var e_potion1_1 = d_potion1_1.instantiateEntity();
+            check("ProtoDataRefCount: ", (list) =>
+            {
+                list.Add(d_potion1.protoInfo.refCount.ToString());
+            }, "2");
             Console.WriteLine($"Potion1_1: {d_potion1_1.protoInfo.NID}, HealthAdd: {d_potion1_1.healthAdd.value}");
             Console.WriteLine();
 
-            Console.WriteLine($"d_potion1 == d_potion1_1 : {d_potion1 == d_potion1_1}");
-            Console.WriteLine($"d_potion1.isTheSameProtoDataOf(d_potion1_1) : {d_potion1.isTheSameProtoDataOf(d_potion1_1)}");
-            Console.WriteLine($"d_potion1.isTheSameDataBaseIDOf(d_potion1_1) : {d_potion1.isTheSameDataBaseIDOf(d_potion1_1)}");
-            Console.WriteLine($"e_potion1 == e_potion1_1 : {e_potion1 == e_potion1_1}");
+            //Console.WriteLine($"d_potion1 == d_potion1_1 : {d_potion1 == d_potion1_1}");
+            check($"d_potion1 == d_potion1_1 : ", (list) =>
+            {
+                list.Add((d_potion1 == d_potion1_1).ToString());
+            }, "true");
+            //Console.WriteLine($"d_potion1.isTheSameProtoDataOf(d_potion1_1) : {d_potion1.isTheSameProtoDataOf(d_potion1_1)}");
+            check($"d_potion1.isTheSameProtoDataOf(d_potion1_1) : ", (list) =>
+            {
+                list.Add(d_potion1.isTheSameProtoDataOf(d_potion1_1).ToString());
+            }, "true");
+            //Console.WriteLine($"d_potion1.isTheSameDataBaseIDOf(d_potion1_1) : {d_potion1.isTheSameDataBaseIDOf(d_potion1_1)}");
+            check($"d_potion1.isTheSameDataBaseIDOf(d_potion1_1) : ", (list) =>
+            {
+                list.Add(d_potion1.isTheSameDataBaseIDOf(d_potion1_1).ToString());
+            }, "true");
+            //Console.WriteLine($"e_potion1 == e_potion1_1 : {e_potion1 == e_potion1_1}");
+            check($"e_potion1 == e_potion1_1 : ", (list) =>
+            {
+                list.Add((e_potion1 == e_potion1_1).ToString());
+            }, "false");
             Console.WriteLine();
 
             Console.WriteLine("NewCreate HealthPotion Potion2 From Potion1");
+            //新的protodata
             var d_potion2 = d_potion1.createDataWhitMe<HealthPotionData>(TezProtoObjectCreateMode.New);
+            check("ProtoDataRefCount: ", (list) =>
+            {
+                list.Add(d_potion1.protoInfo.refCount.ToString());
+            }, "2");
+            check("ProtoDataRefCount: ", (list) =>
+            {
+                list.Add(d_potion2.protoInfo.refCount.ToString());
+            }, "0");
             var e_potion2 = d_potion2.instantiateEntity();
+            check("ProtoDataRefCount: ", (list) =>
+            {
+                list.Add(d_potion2.protoInfo.refCount.ToString());
+            }, "1");
 
-            Console.WriteLine($"d_potion2.isTheSameProtoDataOf(d_potion1) : {d_potion2.isTheSameProtoDataOf(d_potion1)}");
-            Console.WriteLine($"d_potion2.isTheSameDataBaseIDOf(d_potion1) : {d_potion2.isTheSameDataBaseIDOf(d_potion1)}");
-            Console.WriteLine($"d_potion2.isTheSameProtoDataOf(d_potion2) : {d_potion2.isTheSameProtoDataOf(d_potion1_1)}");
-            Console.WriteLine($"d_potion2.isTheSameDataBaseIDOf(d_potion2) : {d_potion2.isTheSameDataBaseIDOf(d_potion1_1)}");
+            //             Console.WriteLine($"d_potion2.isTheSameProtoDataOf(d_potion1) : {d_potion2.isTheSameProtoDataOf(d_potion1)}");
+            //             Console.WriteLine($"d_potion2.isTheSameDataBaseIDOf(d_potion1) : {d_potion2.isTheSameDataBaseIDOf(d_potion1)}");
+            //             Console.WriteLine($"d_potion2.isTheSameProtoDataOf(d_potion2) : {d_potion2.isTheSameProtoDataOf(d_potion1_1)}");
+            //             Console.WriteLine($"d_potion2.isTheSameDataBaseIDOf(d_potion2) : {d_potion2.isTheSameDataBaseIDOf(d_potion1_1)}");
+            check($"d_potion2.isTheSameProtoDataOf(d_potion1) : ", (list) =>
+            {
+                list.Add(d_potion2.isTheSameProtoDataOf(d_potion1).ToString());
+            }, "false");
+            check($"d_potion2.isTheSameDataBaseIDOf(d_potion1) : ", (list) =>
+            {
+                list.Add(d_potion2.isTheSameDataBaseIDOf(d_potion1).ToString());
+            }, "true");
+            check($"d_potion2.isTheSameProtoDataOf(d_potion1_1) : ", (list) =>
+            {
+                list.Add(d_potion2.isTheSameProtoDataOf(d_potion1_1).ToString());
+            }, "false");
+            check($"d_potion2.isTheSameDataBaseIDOf(d_potion1_1) : ", (list) =>
+            {
+                list.Add(d_potion2.isTheSameDataBaseIDOf(d_potion1_1).ToString());
+            }, "true");
             Console.WriteLine();
 
             TezWorld.instance.removeEntity(e_potion1);

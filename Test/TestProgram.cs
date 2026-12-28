@@ -36,7 +36,9 @@ namespace tezcat.Framework.Test
             //A
             mTestList.Add(new TestAStarSystem());
             mTestList.Add(new TestArchetypeECS());
+            mTestList.Add(new TestProtoModesSupplemental());
             //B
+            mTestList.Add(new TestBattleStep());
             mTestList.Add(new TestBehaviorTree());
             mTestList.Add(new TestBonusSystem2());
             //C
@@ -77,6 +79,7 @@ namespace tezcat.Framework.Test
             //T
             mTestList.Add(new TestTag());
             mTestList.Add(new TestTranslator());
+            mTestList.Add(new TestTBSSkillSystem());
             //mTestList.Add(new TestTriggerSystem());
             mTestList.Add(new TestTask());
             mTestList.Add(new TestTaskAsync());

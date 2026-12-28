@@ -1,4 +1,5 @@
-﻿using tezcat.Framework.Core;
+﻿using System.Collections.Generic;
+using tezcat.Framework.Core;
 
 namespace tezcat.Framework.Game
 {

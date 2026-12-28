@@ -44,67 +44,98 @@ namespace tezcat.Framework.Core
     public struct TezItemID
         : IEquatable<TezItemID>
     {
-        #region Pool
-        static Queue<uint> sPoolFreeID = new Queue<uint>();
-        static uint sIDGenerator = 1;
-        #endregion
-
-        #region Tool
-        static List<Queue<uint>> sFreeIDPool = new List<Queue<uint>>();
-        static List<uint> sIDPool = new List<uint>();
-
-        static List<string> sTypeList = new List<string>();
-        static Dictionary<string, ushort> sTypeDic = new Dictionary<string, ushort>();
-
-        public static string getTypeName(int index)
+        private class Factory
         {
-            return sTypeList[index];
-        }
+            static Queue<uint> sPoolFreeID = new Queue<uint>();
+            static uint sIDGenerator = 1;
 
-        public static ushort getTypeID(string name)
-        {
-            if (sTypeDic.TryGetValue(name, out ushort typeID))
+            public static uint generateID()
             {
-                return typeID;
-            }
-
-            throw new Exception($"Type {name} not found in type dictionary.");
-        }
-
-        public static void loadConfigFile(string path)
-        {
-            TezSaveController.Reader reader = new TezSaveController.Reader();
-            if (reader.beginRead(path))
-            {
-                if (reader.isObject)
+                if (sPoolFreeID.Count > 0)
                 {
-                    foreach (var key in reader.keys)
-                    {
-                        registerTypeID(key, reader.readInt(key));
-                    }
+                    return sPoolFreeID.Dequeue();
                 }
                 else
                 {
-                    throw new Exception($"TezItemID config file {path} is not a valid object.");
+                    return sIDGenerator++;
                 }
             }
-            reader.endRead();
         }
 
-        public static void registerTypeID(string typeName, int typeID)
+        public static class Registry
         {
-            while (sTypeList.Count <= typeID)
+            private static List<Queue<uint>> sFreeIDPool = new List<Queue<uint>>();
+            private static List<uint> sIDPool = new List<uint>();
+
+            static List<string> sTypeList = new List<string>();
+            static Dictionary<string, ushort> sTypeDic = new Dictionary<string, ushort>();
+
+            public static string getTypeName(int index)
             {
-                sTypeList.Add(null);
-                sFreeIDPool.Add(null);
-                sIDPool.Add(1);
+                return sTypeList[index];
             }
 
-            sTypeList[typeID] = typeName;
-            sTypeDic.Add(typeName, (ushort)typeID);
-            sFreeIDPool[(ushort)typeID] = new Queue<uint>();
+            public static ushort getTypeID(string name)
+            {
+                if (sTypeDic.TryGetValue(name, out ushort typeID))
+                {
+                    return typeID;
+                }
+
+                throw new Exception($"Type {name} not found in type dictionary.");
+            }
+
+            public static void loadConfigFile(string path)
+            {
+                TezSaveController.Reader reader = new TezSaveController.Reader();
+                if (reader.beginRead(path))
+                {
+                    if (reader.isObject)
+                    {
+                        foreach (var key in reader.keys)
+                        {
+                            registerTypeID(key, reader.readInt(key));
+                        }
+                    }
+                    else
+                    {
+                        throw new Exception($"TezItemID config file {path} is not a valid object.");
+                    }
+                }
+                reader.endRead();
+            }
+
+            public static void registerTypeID(string typeName, int typeID)
+            {
+                while (sTypeList.Count <= typeID)
+                {
+                    sTypeList.Add(null);
+                    sFreeIDPool.Add(null);
+                    sIDPool.Add(1);
+                }
+
+                sTypeList[typeID] = typeName;
+                sTypeDic.Add(typeName, (ushort)typeID);
+                sFreeIDPool[(ushort)typeID] = new Queue<uint>();
+            }
+
+            internal static void recycleRedefineID(ushort mTypeID, uint mRedefineID)
+            {
+                sFreeIDPool[mTypeID].Enqueue(mRedefineID);
+            }
+
+            internal static uint giveRedefineID(ushort mTypeID)
+            {
+                if (sFreeIDPool[mTypeID].Count > 0)
+                {
+                    return sFreeIDPool[mTypeID].Dequeue();
+                }
+                else
+                {
+                    return sIDPool[mTypeID]++;
+                }
+            }
         }
-        #endregion
 
         [FieldOffset(0)]
         ulong mID;
@@ -113,7 +144,12 @@ namespace tezcat.Framework.Core
         [FieldOffset(0)]
         uint mRedefineID;
 
-        ///重定义ID,用于生成新物品
+        ///重定义ID,用于运行时生成新物品
+        ///此ID只做运行时判断使用
+        ///保存到存档中也只是判断此物品是否是运行时物品
+        ///当物品重新加载到内存后,发现此物品是运行时生成的
+        ///会自动重新获得当前运行时的ID
+        ///不会使用旧ID
         public uint RedefineID => mRedefineID;
 
         [FieldOffset(4)]
@@ -174,35 +210,14 @@ namespace tezcat.Framework.Core
         {
             if (mRedefineID > 0)
             {
-                sFreeIDPool[mTypeID].Enqueue(mRedefineID);
+                Registry.recycleRedefineID(mTypeID, mRedefineID);
                 mRedefineID = 0;
             }
-
-            //             if (mRedefineID > 0)
-            //             {
-            //                 sPoolFreeID.Enqueue(mRedefineID);
-            //             }
         }
 
         internal void generateID()
         {
-            if (sFreeIDPool[mTypeID].Count > 0)
-            {
-                mRedefineID = sFreeIDPool[mTypeID].Dequeue();
-            }
-            else
-            {
-                mRedefineID = sIDPool[mTypeID]++;
-            }
-
-            //             if(sPoolFreeID.Count > 0)
-            //             {
-            //                 mRedefineID = sPoolFreeID.Dequeue();
-            //             }
-            //             else
-            //             {
-            //                 mRedefineID = sIDGenerator++;
-            //             }
+            mRedefineID = Registry.giveRedefineID(mTypeID);
         }
 
         /// <summary>
@@ -217,6 +232,84 @@ namespace tezcat.Framework.Core
         /// 比较两个Item的DBID是否一样
         /// </summary>
         public static bool operator !=(TezItemID a, TezItemID b)
+        {
+            return a.mID != b.mID;
+        }
+    }
+
+
+    [StructLayout(LayoutKind.Explicit)]
+    public struct TezReadOnlyItemID
+    {
+        [FieldOffset(0)]
+        ulong mID;
+        public ulong ID => mID;
+
+        [FieldOffset(0)]
+        uint mRedefineID;
+
+        ///重定义ID,用于运行时生成新物品
+        ///此ID只做运行时判断使用
+        ///保存到存档中也只是判断此物品是否是运行时物品
+        ///当物品重新加载到内存后,发现此物品是运行时生成的
+        ///会自动重新获得当前运行时的ID
+        ///不会使用旧ID
+        public uint RedefineID => mRedefineID;
+
+        [FieldOffset(4)]
+        uint mDBID;
+        /// <summary>
+        /// Database ID
+        /// 存在于数据库中的物品的ID
+        /// </summary>
+        public uint DBID => mDBID;
+
+        [FieldOffset(4)]
+        ushort mIndexID;
+        /// <summary>
+        /// 索引ID
+        /// </summary>
+        public ushort IID => mIndexID;
+
+        [FieldOffset(6)]
+        ushort mTypeID;
+        /// <summary>
+        /// 类型ID
+        /// 由类的Class类型决定
+        /// </summary>
+        public ushort TID => mTypeID;
+
+        public TezReadOnlyItemID(TezItemID itemID)
+        {
+            mID = itemID.ID;
+            mRedefineID = itemID.RedefineID;
+            mDBID = itemID.DBID;
+            mIndexID = itemID.IID;
+            mTypeID = itemID.TID;
+        }
+
+        public override int GetHashCode()
+        {
+            return mID.GetHashCode();
+        }
+
+        public override bool Equals(object obj)
+        {
+            return this.Equals((TezReadOnlyItemID)obj);
+        }
+
+        /// <summary>
+        /// 比较两个Item的DBID是否一样
+        /// </summary>
+        public static bool operator ==(TezReadOnlyItemID a, TezReadOnlyItemID b)
+        {
+            return a.mID == b.mID;
+        }
+
+        /// <summary>
+        /// 比较两个Item的DBID是否一样
+        /// </summary>
+        public static bool operator !=(TezReadOnlyItemID a, TezReadOnlyItemID b)
         {
             return a.mID != b.mID;
         }

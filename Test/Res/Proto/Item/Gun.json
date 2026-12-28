@@ -5,7 +5,7 @@
         "IID": 0,
         "Name": "1911",
         "StackCount": 1,
-        "SharedType": false
+        "SharedType": "SharedMutable"
     },
     "ObjectData": {
         "Attack": 500

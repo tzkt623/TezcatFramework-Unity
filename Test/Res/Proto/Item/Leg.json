@@ -5,7 +5,7 @@
         "IID": 0,
         "Name": "Ring",
         "StackCount": 1,
-        "SharedType": false
+        "SharedType": "SharedMutable"
     },
     "ObjectData": {
         "ArmorAdd": 1

@@ -900,7 +900,7 @@ namespace tezcat.Framework.ArchetypeECS
             return list;
         }
 
-        public void buildingWorld()
+        public void buildingArchetypes()
         {
             if (mIsBuildCompleted)
             {
